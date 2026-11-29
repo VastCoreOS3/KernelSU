@@ -76,7 +76,7 @@ if [ -z "$CONTAINER" ]; then
     fi
 fi
 
-# Help and clean never need a toolchain
+# Help never needs a toolchain or a signing key
 case "${1:-}" in
     -h|--help) usage; exit 0;;
 esac
