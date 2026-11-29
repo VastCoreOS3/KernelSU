@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.KeyboardCommandKey
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -428,6 +429,7 @@ private fun InfoCard() {
     val myUid = remember { android.os.Process.myUid() }
     val unameRelease = remember { Os.uname().release }
     val unameMachine = remember { Os.uname().machine }
+    val osVersion = remember { getOsVersion() }
     val selinuxStatus = getSELinuxStatus()
     val hookMode = remember { runCatching { Natives.hookMode }.getOrElse { "" } }
     val susfsVersion = remember { runCatching { Natives.susfsVersion }.getOrElse { "" } }
@@ -504,6 +506,12 @@ private fun InfoCard() {
                 )
                 Spacer(Modifier.height(16.dp))
                 InfoCardItem(
+                    label = "OS 版本",
+                    content = osVersion,
+                    icon = Icons.Filled.PhoneAndroid,
+                )
+                Spacer(Modifier.height(16.dp))
+                InfoCardItem(
                     label = stringResource(R.string.home_selinux_status),
                     content = selinuxStatus,
                     icon = Icons.Filled.Security,
@@ -517,6 +525,19 @@ private fun InfoCard() {
             }
         }
     }
+}
+
+/**
+ * Prefers the ROM's own OS version (HyperOS/MIUI expose ro.mi.os.version.name),
+ * falls back to the build display id, then to the Android release.
+ */
+private fun getOsVersion(): String {
+    val osName = runCatching {
+        val process = Runtime.getRuntime().exec(arrayOf("getprop", "ro.mi.os.version.name"))
+        process.inputStream.bufferedReader().use { it.readText() }.trim()
+    }.getOrNull().orEmpty()
+    val display = Build.DISPLAY.ifEmpty { Build.VERSION.RELEASE }
+    return if (osName.isEmpty()) display else "$osName $display"
 }
 
 fun getManagerVersion(context: Context): Pair<String, Long> {
