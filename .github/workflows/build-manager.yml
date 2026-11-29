@@ -1,18 +1,24 @@
-name: Build MamboSU Manager
+name: Build & Release MamboSU Manager
 
-# Builds the MamboSU manager APK and packs ksud into it as lib/<abi>/libksud.so.
-# The universal APK is then split into three per-ABI packages (arm64-v8a,
-# armeabi-v7a, x86_64) so each release asset carries only its own native code.
-# The xxksu kernel branch is kept at the same KSU_VERSION as the manager.
-# Kernel (LKM) builds stay out of this workflow.
+# Single workflow that builds the MamboSU manager APK, injects ksud,
+# splits it into three per-ABI packages (arm64-v8a / armeabi-v7a / x86_64)
+# and publishes them as a GitHub Release.
+#
+# Triggers:
+#   push to main/dev/ci/master -> build only (+ sync xxksu version)
+#   push a tag v*              -> build and publish a Release
+#   workflow_dispatch          -> build; fill "tag_name" to also publish
 
 on:
   push:
     branches: [ "main", "dev", "ci", "master" ]
+    tags:
+      - "v*"
   pull_request:
     branches: [ "main", "dev" ]
     paths:
       - '.github/workflows/build-manager.yml'
+      - '.github/workflows/publish.yml'
       - '.github/scripts/setup-rust-build.sh'
       - 'manager/**'
       - 'userspace/ksud/**'
@@ -21,8 +27,17 @@ on:
       - 'repack_apk.py'
       - 'Cargo.toml'
       - 'Cargo.lock'
-  workflow_call:
   workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Release tag to create/publish (e.g. v3.3.0); leave empty to build only"
+        required: false
+        type: string
+
+# Required so GITHUB_TOKEN can create the tag/release, upload assets
+# and push the xxksu version bump.
+permissions:
+  contents: write
 
 env:
   # Must match manager/app/build.gradle.kts applicationId
@@ -304,21 +319,12 @@ jobs:
           name: manager
           path: dist/*.apk
 
-      - name: Upload version info
-        uses: actions/upload-artifact@v7
-        with:
-          name: version
-          path: version.txt
-          if-no-files-found: ignore
-
   # Keep the kernel branch on the exact same KSU_VERSION as the manager
   # (manager versionCode = 30000 + commit count of this branch).
   sync-xxksu:
     needs: [build-manager]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - name: Checkout manager branch
         uses: actions/checkout@v7
@@ -363,3 +369,58 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "version: sync KSU_VERSION to $NEW"
           git push origin "HEAD:${{ env.XXKSU_BRANCH }}"
+
+  # Publishes the per-ABI APKs. Runs only when a tag was pushed, or when a
+  # manual dispatch supplies a tag_name (the tag is then created on this commit).
+  release:
+    needs: [pack-manager]
+    if: startsWith(github.ref, 'refs/tags/') || inputs.tag_name != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download manager artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: manager
+          path: artifacts/manager
+
+      - name: Collect manager APK
+        run: |
+          mkdir -p dist
+          find artifacts/manager -type f -name "*.apk" -exec cp -f {} dist/ \;
+          ls -lh dist
+          test -n "$(ls -A dist)"
+
+      - name: Resolve release tag
+        id: ref
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag_name }}"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          TAG="${TAG#refs/tags/}"
+          if [ -z "$TAG" ]; then
+            echo "Error: empty release tag" >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "Releasing as: $TAG"
+
+      - name: release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.ref.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: MamboSU ${{ steps.ref.outputs.tag }}
+          body: |
+            MamboSU manager APK（manager-only 构建，已内置 ksud）。
+
+            按架构分别打包，文件名里带 ABI 后缀，请按设备选择：
+            - `*arm64-v8a.apk` — 现代 64 位 ARM 设备（绝大多数手机）
+            - `*armeabi-v7a.apk` — 32 位 ARM 设备
+            - `*x86_64.apk` — 模拟器 / x86_64 设备
+
+            升级前建议先卸载旧版本，避免签名不一致导致安装失败。
+          fail_on_unmatched_files: true
+          files: |
+            dist/*.apk
