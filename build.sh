@@ -30,67 +30,31 @@ if [ ! -d "out" ]; then
     echo "\033[32mTips: copy this script to out/build.sh for clean workspace, run with bash out/build.sh\033[0m"
 fi
 
-# Container
-CONTAINER="${CONTAINER:-}"
-if [ -z "$CONTAINER" ]; then
-    if command -v podman &> /dev/null; then
-        CONTAINER="podman"
-    elif command -v docker &> /dev/null; then
-        CONTAINER="docker"
-    fi
-fi
-
-# Signing key for manager
-if [ ! -f "out/sign.properties" ]; then
-    if [ "${1:-}" == "manager" ] || [ $# -eq 0 ]; then
-        echo "Warning: out/sign.properties not found, the manager APK will be built unsigned"
-    else
-        echo "Error: out/sign.properties not found, please fill it with your signing information"
-        cat "manager/sign.example.properties" > "out/sign.properties"
-        exit 1
-    fi
-else
-    . out/sign.properties
-    export ORG_GRADLE_PROJECT_KEYSTORE_FILE="$KEYSTORE_FILE"
-    export ORG_GRADLE_PROJECT_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
-    export ORG_GRADLE_PROJECT_KEY_ALIAS="$KEY_ALIAS"
-    export ORG_GRADLE_PROJECT_KEY_PASSWORD="$KEY_PASSWORD"
-fi
-
-# Find ndk
-if [ -z "$ANDROID_NDK_HOME" ]; then
-    SDK_PATH="$ANDROID_HOME"
-    [ -z "$SDK_PATH" ] && [ -d "$HOME/Library/Android/sdk" ] && SDK_PATH="$HOME/Library/Android/sdk"
-    [ -z "$SDK_PATH" ] && [ -d "$HOME/Android/Sdk" ] && SDK_PATH="$HOME/Android/Sdk"
-    [ -z "$SDK_PATH" ] && echo "Error: ANDROID_HOME is not set, please set it to your Android SDK path" && exit 1
-
-    [ ! -d "$SDK_PATH/ndk" ] && echo "Error: NDK not found in $SDK_PATH" && exit 1
-    LATEST_NDK="$(ls -1 "$SDK_PATH/ndk" | sort -V | tail -n 1)"
-    [ -z "$LATEST_NDK" ] && echo "Error: No NDK found in $SDK_PATH" && exit 1
-    export ANDROID_NDK_HOME="$SDK_PATH/ndk/$LATEST_NDK"
-fi
-
+DIR="$(pwd)"
 TARGET="aarch64-linux-android"
+DDK_RELEASE="$(grep -oP "default: '[0-9]+'" .github/workflows/ddk-lkm.yml | grep -oP '[0-9]+' || echo '20260828')"
+VALID_KMIS="$(grep android .github/workflows/build-lkm.yml | sed 's/.*- android/android/g')"
 
 BUILD_KSUD=0
 BUILD_KSUINIT=0
 BUILD_LKM=""
 BUILD_MANAGER_ONLY=0
 
-# No argument means: build the MamboSU manager APK only
-if [ $# -eq 0 ]; then
-    BUILD_MANAGER_ONLY=1
-fi
-
-# Manager-only builds do not need Rust/LLVM toolchain at all
-if [ "$BUILD_MANAGER_ONLY" != "1" ]; then
-    source .github/scripts/setup-rust-build.sh "$TARGET" 26
-    export PATH="$LLVM_BIN:$HOME/.cargo/bin:$PATH"
-fi
-
-DIR="$(pwd)"
-DDK_RELEASE="$(grep -oP "default: '[0-9]+'" .github/workflows/ddk-lkm.yml | grep -oP '[0-9]+' || echo '20260828')"
-VALID_KMIS="$(grep android .github/workflows/build-lkm.yml | sed 's/.*- android/android/g')"
+usage() {
+    echo "Usage: $0 [manager] [ksuinit] [lkm <kmi-version|all>] [ksud]"
+    echo "No argument builds the MamboSU manager APK only."
+    echo "Arguments:"
+    echo "  manager             Build only the MamboSU manager APK (no LKM/ksud/ksuinit)"
+    echo "  clean               Clean build artifacts and remove DDK Docker images"
+    echo "  ksuinit             Build ksuinit static binary"
+    echo "  ksud                Build ksud userspace daemon"
+    echo "  lkm <kmi-version>   Build kernel module for specific KMI version or 'all'"
+    echo ""
+    echo "Valid KMI versions:"
+    for kmi in $VALID_KMIS; do
+        echo "  $kmi"
+    done
+}
 
 check_kmi() {
     local kmi="$1"
@@ -101,6 +65,48 @@ check_kmi() {
     done
     return 1
 }
+
+# Container
+CONTAINER="${CONTAINER:-}"
+if [ -z "$CONTAINER" ]; then
+    if command -v podman &> /dev/null; then
+        CONTAINER="podman"
+    elif command -v docker &> /dev/null; then
+        CONTAINER="docker"
+    fi
+fi
+
+# Help and clean never need a toolchain
+case "${1:-}" in
+    -h|--help) usage; exit 0;;
+esac
+
+# Signing key for manager
+if [ ! -f "out/sign.properties" ]; then
+    case "${1:-}" in
+        manager|"")
+            echo "Warning: out/sign.properties not found, the manager APK will be built unsigned"
+            ;;
+        clean)
+            ;;
+        *)
+            echo "Error: out/sign.properties not found, please fill it with your signing information"
+            cat "manager/sign.example.properties" > "out/sign.properties"
+            exit 1
+            ;;
+    esac
+else
+    . out/sign.properties
+    export ORG_GRADLE_PROJECT_KEYSTORE_FILE="$KEYSTORE_FILE"
+    export ORG_GRADLE_PROJECT_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
+    export ORG_GRADLE_PROJECT_KEY_ALIAS="$KEY_ALIAS"
+    export ORG_GRADLE_PROJECT_KEY_PASSWORD="$KEY_PASSWORD"
+fi
+
+# No argument means: build the MamboSU manager APK only
+if [ $# -eq 0 ]; then
+    BUILD_MANAGER_ONLY=1
+fi
 
 build_lkm() {
     local kmi="$1"
@@ -164,23 +170,30 @@ while [[ $# -gt 0 ]]; do
             ;;
 
         -h|--help)
-            echo "Usage: $0 [manager] [ksuinit] [lkm <kmi-version|all>] [ksud]"
-            echo "No argument builds the MamboSU manager APK only."
-            echo "Arguments:"
-            echo "  manager             Build only the MamboSU manager APK (no LKM/ksud/ksuinit)"
-            echo "  clean               Clean build artifacts and remove DDK Docker images"
-            echo "  ksuinit             Build ksuinit static binary"
-            echo "  ksud                Build ksud userspace daemon"
-            echo "  lkm <kmi-version>   Build kernel module for specific KMI version or 'all'"
-            echo ""
-            echo "Valid KMI versions:"
-            for kmi in $VALID_KMIS; do
-                echo "  $kmi"
-            done
+            usage
             exit 0
             ;;
     esac
 done
+
+# Find ndk
+if [ -z "$ANDROID_NDK_HOME" ]; then
+    SDK_PATH="$ANDROID_HOME"
+    [ -z "$SDK_PATH" ] && [ -d "$HOME/Library/Android/sdk" ] && SDK_PATH="$HOME/Library/Android/sdk"
+    [ -z "$SDK_PATH" ] && [ -d "$HOME/Android/Sdk" ] && SDK_PATH="$HOME/Android/Sdk"
+    [ -z "$SDK_PATH" ] && echo "Error: ANDROID_HOME is not set, please set it to your Android SDK path" && exit 1
+
+    [ ! -d "$SDK_PATH/ndk" ] && echo "Error: NDK not found in $SDK_PATH" && exit 1
+    LATEST_NDK="$(ls -1 "$SDK_PATH/ndk" | sort -V | tail -n 1)"
+    [ -z "$LATEST_NDK" ] && echo "Error: No NDK found in $SDK_PATH" && exit 1
+    export ANDROID_NDK_HOME="$SDK_PATH/ndk/$LATEST_NDK"
+fi
+
+# Manager-only builds do not need the Rust/LLVM toolchain at all
+if [ "$BUILD_MANAGER_ONLY" != "1" ]; then
+    source .github/scripts/setup-rust-build.sh "$TARGET" 26
+    export PATH="$LLVM_BIN:$HOME/.cargo/bin:$PATH"
+fi
 
 declare -A PIDS
 declare -A LOGS
@@ -266,7 +279,7 @@ if [[ "$BUILD_KSUD" == "1" || "$BUILD_KSUINIT" == "1" || -n "$BUILD_LKM" ]]; the
     }
 fi
 
-# manager-only: stop after the APK is produced, nothing to repack
+# manager-only: stop once the APK is produced, there is nothing to repack
 if [[ "$BUILD_MANAGER_ONLY" == "1" ]]; then
     wait_for_jobs manager
     echo "=== Collecting manager APK ==="
