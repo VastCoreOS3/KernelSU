@@ -194,14 +194,6 @@ fun HomeScreen(navigator: DestinationsNavigator) {
                     )
                 }
                 InfoCard()
-                val hideHomeSupport = prefs.getBoolean("hide_home_support", false)
-                val hideHomeLearn = prefs.getBoolean("hide_home_learn", false)
-                if (!hideHomeSupport) {
-                    DonateCard()
-                }
-                if (!hideHomeLearn) {
-                    LearnMoreCard()
-                }
                 Spacer(modifier = Modifier.height(floatingPadding))
             }
         }
@@ -254,7 +246,6 @@ private fun TopBar(
     val context = LocalContext.current
     val isOfficialEnabled = remember { context.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("enable_official_launcher", false) }
     val appNameId = if (isOfficialEnabled) R.string.app_name else R.string.app_name_mambo
-    val managerVersion = remember { getManagerVersion(context) }
     TopAppBar(
         title = {
             Column(verticalArrangement = Arrangement.Center) {
@@ -262,11 +253,6 @@ private fun TopBar(
                     text = stringResource(appNameId),
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleLarge
-                )
-                Text(
-                    text = "${managerVersion.first} (${managerVersion.second})",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         },
@@ -442,59 +428,6 @@ fun TonalCard(
         shape = shape
     ) {
         content()
-    }
-}
-
-@Composable
-fun LearnMoreCard() {
-    val uriHandler = LocalUriHandler.current
-    val url = stringResource(R.string.home_learn_kernelsu_url)
-    TonalCard {
-        Row(modifier = Modifier
-            .fillMaxWidth()
-            .clickable {
-                uriHandler.openUri(url)
-            }
-            .padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                Text(
-                    text = stringResource(R.string.home_learn_kernelsu),
-                    style = MaterialTheme.typography.titleSmall
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.home_click_to_learn_kernelsu),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.outline
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun DonateCard() {
-    val uriHandler = LocalUriHandler.current
-    TonalCard {
-        Row(modifier = Modifier
-            .fillMaxWidth()
-            .clickable {
-                uriHandler.openUri("https://patreon.com/weishu")
-            }
-            .padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                Text(
-                    text = stringResource(R.string.home_support_title),
-                    style = MaterialTheme.typography.titleSmall
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.home_support_content),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.outline
-                )
-            }
-        }
     }
 }
 
