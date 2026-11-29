@@ -2,11 +2,9 @@
 package me.weishu.kernelsu.ui.screen
 
 import android.content.Context
-import android.os.Build
 import android.os.Build.VERSION.SDK_INT
 import android.system.Os
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,19 +33,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.AutoAwesomeMotion
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardCommandKey
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -59,15 +53,10 @@ import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -82,10 +71,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.core.content.pm.PackageInfoCompat
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -110,7 +95,6 @@ import me.weishu.kernelsu.ui.component.RebootListPopup
 import me.weishu.kernelsu.ui.component.rememberConfirmDialog
 import me.weishu.kernelsu.ui.util.checkNewVersion
 import me.weishu.kernelsu.ui.util.getHeaderImage
-import me.weishu.kernelsu.ui.util.getSELinuxStatus
 import me.weishu.kernelsu.ui.util.module.LatestVersionInfo
 import me.weishu.kernelsu.ui.util.rootAvailable
 
@@ -440,33 +424,12 @@ private fun InfoCard() {
     val myUid = remember { android.os.Process.myUid() }
     val unameRelease = remember { Os.uname().release }
     val unameMachine = remember { Os.uname().machine }
-    val selinuxStatus = getSELinuxStatus()
     val hookMode = remember { runCatching { Natives.hookMode }.getOrElse { "" } }
     val susfsVersion = remember { runCatching { Natives.susfsVersion }.getOrElse { "" } }
-    val driverName = remember { runCatching { Natives.driverName }.getOrElse { "" } }
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val bottomBarScrollDown = LocalBottomBarScrollDown.current
-    LaunchedEffect(expanded) {
-        if (!expanded) {
-            bottomBarScrollDown.value = false
-        }
-    }
-    val arrowRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = spring(stiffness = Spring.StiffnessLow),
-        label = "arrowRotation"
-    )
     TonalCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(CardDefaults.shape)
-            .clickable { expanded = !expanded }
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            )
     ) {
         Column(
             modifier = Modifier
@@ -528,59 +491,6 @@ private fun InfoCard() {
                     content = "$unameRelease ($unameMachine)",
                     icon = Icons.Filled.Memory,
                 )
-            }
-            AnimatedVisibility(
-                visible = expanded,
-                enter = fadeIn(animationSpec = tween(400)) + expandVertically(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                ),
-                exit = fadeOut(animationSpec = tween(200)) + shrinkVertically(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                )
-            ) {
-                Column {
-                    Spacer(Modifier.height(16.dp))
-                    InfoCardItem(
-                        label = stringResource(R.string.home_android),
-                        content = "${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
-                        icon = Icons.Filled.Android,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    InfoCardItem(
-                        label = stringResource(R.string.home_selinux_status),
-                        content = selinuxStatus,
-                        icon = Icons.Filled.Security,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    InfoCardItem(
-                        label = stringResource(R.string.home_fingerprint),
-                        content = Build.FINGERPRINT,
-                        icon = Icons.Filled.Fingerprint,
-                    )
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                IconButton(
-                    onClick = { expanded = !expanded },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.KeyboardArrowDown,
-                        contentDescription = stringResource(R.string.home_show_more),
-                        modifier = Modifier.rotate(arrowRotation)
-                    )
-                }
             }
         }
     }
