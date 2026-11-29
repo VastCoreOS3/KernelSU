@@ -1,6 +1,8 @@
 #!/bin/bash
 
-# Minimal: ./build.sh ksud
+# Manager only (default): ./build.sh
+# Manager only (explicit): ./build.sh manager
+# Userspace: ./build.sh ksud
 # Full: ./build.sh ksuinit lkm all
 # Specific: ./build.sh ksuinit lkm <kmi-version>
 
@@ -40,15 +42,20 @@ fi
 
 # Signing key for manager
 if [ ! -f "out/sign.properties" ]; then
-    echo "Error: out/sign.properties not found, please fill it with your signing information"
-    cat "manager/sign.example.properties" > "out/sign.properties"
-    exit 1
+    if [ "${1:-}" == "manager" ] || [ $# -eq 0 ]; then
+        echo "Warning: out/sign.properties not found, the manager APK will be built unsigned"
+    else
+        echo "Error: out/sign.properties not found, please fill it with your signing information"
+        cat "manager/sign.example.properties" > "out/sign.properties"
+        exit 1
+    fi
+else
+    . out/sign.properties
+    export ORG_GRADLE_PROJECT_KEYSTORE_FILE="$KEYSTORE_FILE"
+    export ORG_GRADLE_PROJECT_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
+    export ORG_GRADLE_PROJECT_KEY_ALIAS="$KEY_ALIAS"
+    export ORG_GRADLE_PROJECT_KEY_PASSWORD="$KEY_PASSWORD"
 fi
-. out/sign.properties
-export ORG_GRADLE_PROJECT_KEYSTORE_FILE="$KEYSTORE_FILE"
-export ORG_GRADLE_PROJECT_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
-export ORG_GRADLE_PROJECT_KEY_ALIAS="$KEY_ALIAS"
-export ORG_GRADLE_PROJECT_KEY_PASSWORD="$KEY_PASSWORD"
 
 # Find ndk
 if [ -z "$ANDROID_NDK_HOME" ]; then
@@ -64,16 +71,26 @@ if [ -z "$ANDROID_NDK_HOME" ]; then
 fi
 
 TARGET="aarch64-linux-android"
-source .github/scripts/setup-rust-build.sh "$TARGET" 26
-export PATH="$LLVM_BIN:$HOME/.cargo/bin:$PATH"
-
-DIR="$(pwd)"
-DDK_RELEASE="$(grep -oP "default: '[0-9]+'" .github/workflows/ddk-lkm.yml | grep -oP '[0-9]+' || echo '20260828')"
-VALID_KMIS="$(grep android .github/workflows/build-lkm.yml | sed 's/.*- android/android/g')"
 
 BUILD_KSUD=0
 BUILD_KSUINIT=0
 BUILD_LKM=""
+BUILD_MANAGER_ONLY=0
+
+# No argument means: build the MamboSU manager APK only
+if [ $# -eq 0 ]; then
+    BUILD_MANAGER_ONLY=1
+fi
+
+# Manager-only builds do not need Rust/LLVM toolchain at all
+if [ "$BUILD_MANAGER_ONLY" != "1" ]; then
+    source .github/scripts/setup-rust-build.sh "$TARGET" 26
+    export PATH="$LLVM_BIN:$HOME/.cargo/bin:$PATH"
+fi
+
+DIR="$(pwd)"
+DDK_RELEASE="$(grep -oP "default: '[0-9]+'" .github/workflows/ddk-lkm.yml | grep -oP '[0-9]+' || echo '20260828')"
+VALID_KMIS="$(grep android .github/workflows/build-lkm.yml | sed 's/.*- android/android/g')"
 
 check_kmi() {
     local kmi="$1"
@@ -125,6 +142,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         ksud) BUILD_KSUD=1; shift;;
         ksuinit) BUILD_KSUINIT=1; shift;;
+        manager) BUILD_MANAGER_ONLY=1; shift;;
         lkm)
             if [[ -z "$2" ]]; then
                 echo "Error: lkm requires a KMI version or 'all'"
@@ -146,8 +164,10 @@ while [[ $# -gt 0 ]]; do
             ;;
 
         -h|--help)
-            echo "Usage: $0 [ksuinit] [lkm <kmi-version|all>] [ksud]"
+            echo "Usage: $0 [manager] [ksuinit] [lkm <kmi-version|all>] [ksud]"
+            echo "No argument builds the MamboSU manager APK only."
             echo "Arguments:"
+            echo "  manager             Build only the MamboSU manager APK (no LKM/ksud/ksuinit)"
             echo "  clean               Clean build artifacts and remove DDK Docker images"
             echo "  ksuinit             Build ksuinit static binary"
             echo "  ksud                Build ksud userspace daemon"
@@ -227,7 +247,7 @@ fi
 (
     echo "=== Building manager ==="
     cd "$DIR/manager"
-    ./gradlew aRelease
+    ./gradlew assembleRelease
 ) &
 PIDS[manager]=$!
 
@@ -244,6 +264,28 @@ if [[ "$BUILD_KSUD" == "1" || "$BUILD_KSUINIT" == "1" || -n "$BUILD_LKM" ]]; the
         cat out/ksud.log
         exit 1
     }
+fi
+
+# manager-only: stop after the APK is produced, nothing to repack
+if [[ "$BUILD_MANAGER_ONLY" == "1" ]]; then
+    wait_for_jobs manager
+    echo "=== Collecting manager APK ==="
+    APK_DIR="$DIR/manager/app/build/outputs/apk/release"
+    rm -f out/*.apk dist/*.apk
+    mkdir -p dist
+    shopt -s nullglob
+    APKS=("$APK_DIR"/*.apk)
+    shopt -u nullglob
+    if [ ${#APKS[@]} -eq 0 ]; then
+        echo "Error: no APK found in $APK_DIR" >&2
+        exit 1
+    fi
+    cp -f "${APKS[@]}" out/
+    cp -f "${APKS[@]}" dist/
+    for apk in "${APKS[@]}"; do
+        echo "Built: out/$(basename "$apk")"
+    done
+    exit 0
 fi
 
 # repack
