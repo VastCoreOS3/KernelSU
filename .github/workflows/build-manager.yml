@@ -183,6 +183,15 @@ jobs:
           name: manager-apk
           path: manager/app/build/outputs/apk/release/*.apk
 
+      # R8 mappings only exist in the job that ran Gradle, so they are
+      # collected here rather than in pack-manager.
+      - name: Upload R8 mappings
+        uses: actions/upload-artifact@v7
+        with:
+          name: mappings
+          path: manager/app/build/outputs/mapping/release/
+          if-no-files-found: ignore
+
   pack-manager:
     needs: [build-manager, build-ksud, generate-key]
     if: always() && needs.build-manager.result == 'success' && needs.build-ksud.result == 'success' && needs.generate-key.result == 'success'
@@ -274,10 +283,3 @@ jobs:
         with:
           name: manager
           path: dist/*.apk
-
-      - name: Upload mappings
-        uses: actions/upload-artifact@v7
-        if: ${{ ( github.event_name != 'pull_request') || github.ref_type == 'tag' }}
-        with:
-          name: "mappings"
-          path: "manager/app/build/outputs/mapping/release/"
