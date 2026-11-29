@@ -2,6 +2,7 @@
 package me.weishu.kernelsu.ui.screen
 
 import android.content.Context
+import android.os.Build
 import android.os.Build.VERSION.SDK_INT
 import android.system.Os
 import androidx.compose.animation.AnimatedVisibility
@@ -33,8 +34,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.AutoAwesomeMotion
 import androidx.compose.material.icons.filled.KeyboardCommandKey
+import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Security
@@ -95,6 +98,7 @@ import me.weishu.kernelsu.ui.component.RebootListPopup
 import me.weishu.kernelsu.ui.component.rememberConfirmDialog
 import me.weishu.kernelsu.ui.util.checkNewVersion
 import me.weishu.kernelsu.ui.util.getHeaderImage
+import me.weishu.kernelsu.ui.util.getSELinuxStatus
 import me.weishu.kernelsu.ui.util.module.LatestVersionInfo
 import me.weishu.kernelsu.ui.util.rootAvailable
 
@@ -424,6 +428,7 @@ private fun InfoCard() {
     val myUid = remember { android.os.Process.myUid() }
     val unameRelease = remember { Os.uname().release }
     val unameMachine = remember { Os.uname().machine }
+    val selinuxStatus = getSELinuxStatus()
     val hookMode = remember { runCatching { Natives.hookMode }.getOrElse { "" } }
     val susfsVersion = remember { runCatching { Natives.susfsVersion }.getOrElse { "" } }
     TonalCard(
@@ -490,6 +495,24 @@ private fun InfoCard() {
                     label = stringResource(R.string.home_kernel),
                     content = "$unameRelease ($unameMachine)",
                     icon = Icons.Filled.Memory,
+                )
+                Spacer(Modifier.height(16.dp))
+                InfoCardItem(
+                    label = stringResource(R.string.home_android),
+                    content = "${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
+                    icon = Icons.Filled.Android,
+                )
+                Spacer(Modifier.height(16.dp))
+                InfoCardItem(
+                    label = stringResource(R.string.home_selinux_status),
+                    content = selinuxStatus,
+                    icon = Icons.Filled.Security,
+                )
+                Spacer(Modifier.height(16.dp))
+                InfoCardItem(
+                    label = stringResource(R.string.home_fingerprint),
+                    content = Build.FINGERPRINT,
+                    icon = Icons.Filled.Fingerprint,
                 )
             }
         }
