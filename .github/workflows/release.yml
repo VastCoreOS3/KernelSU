@@ -20,6 +20,10 @@ on:
         required: false
         type: string
 
+# Required so GITHUB_TOKEN can create the tag/release and upload assets.
+permissions:
+  contents: write
+
 jobs:
   build-manager:
     uses: ./.github/workflows/build-manager.yml
@@ -30,6 +34,9 @@ jobs:
       - build-manager
     if: startsWith(github.ref, 'refs/tags/') || inputs.tag_name != ''
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
     steps:
       - name: Download manager artifact
         uses: actions/download-artifact@v8
