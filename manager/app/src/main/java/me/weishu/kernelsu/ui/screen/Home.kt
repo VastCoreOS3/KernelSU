@@ -494,6 +494,12 @@ private fun InfoCard() {
                 )
                 Spacer(Modifier.height(16.dp))
                 InfoCardItem(
+                    label = "OS 版本",
+                    content = osVersion,
+                    icon = Icons.Filled.PhoneAndroid,
+                )
+                Spacer(Modifier.height(16.dp))
+                InfoCardItem(
                     label = stringResource(R.string.home_kernel),
                     content = "$unameRelease ($unameMachine)",
                     icon = Icons.Filled.Memory,
@@ -503,12 +509,6 @@ private fun InfoCard() {
                     label = stringResource(R.string.home_android),
                     content = "${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
                     icon = Icons.Filled.Android,
-                )
-                Spacer(Modifier.height(16.dp))
-                InfoCardItem(
-                    label = "OS 版本",
-                    content = osVersion,
-                    icon = Icons.Filled.PhoneAndroid,
                 )
                 Spacer(Modifier.height(16.dp))
                 InfoCardItem(
