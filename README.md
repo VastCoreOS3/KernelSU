@@ -1,0 +1,96 @@
+<div align="center">
+  <img src="https://github.com/RapliVx/KernelSU/blob/master/docs/mambo.jpg?raw=true" 
+       width="100%" 
+       style="border-radius: 15px;" 
+       alt="Mambo Banner" />
+       
+  <h1>KernelSU (Rapli's Fork)</h1>
+  
+  <p>
+    <a href="https://github.com/raplivx/KernelSU/actions/workflows/build-manager.yml"><img src="https://github.com/raplivx/KernelSU/actions/workflows/build-manager.yml/badge.svg" alt="Build Manager"></a>
+    <a href="https://github.com/raplivx/KernelSU/blob/main/LICENSE"><img src="https://img.shields.io/github/license/raplivx/KernelSU" alt="License"></a>
+  </p>
+  
+  <p>A Kernel-based root solution for Android devices.</p>
+</div>
+
+<div align="center">
+
+> [!NOTE]
+> Official KernelSU support for Non-GKI kernels has been ended.
+>
+> This is unofficial KernelSU fork, all changes are not guaranteed stable!
+>
+> All rights reserved to [@tiann](https://github.com/tiann), the author of KernelSU.
+
+</div>
+
+## Introduction
+
+KernelSU is a kernel-based root solution for Android GKI devices. It works in kernel mode and grants root permission to userspace applications directly in kernel space.
+
+## Features
+
+1. Kernel-based `su` and root access management.
+2. Module system based on [Metamodule](https://kernelsu.org/guide/metamodule.html)
+3. [App Profile](https://kernelsu.org/guide/app-profile.html): Lock up the root power in a cage.
+
+## How to add xxksu kernel driver with MamboSU App Support into your kernel source
+
+- **xxksu branch**
+```sh
+curl -LSs "https://raw.githubusercontent.com/RapliVx/KernelSU/xxksu/kernel/setup.sh" | bash -s xxksu
+```
+
+
+## Hook method
+
+1. **Syscall hook:**
+    - Used for Loadable Kernel Module (LKM) or GKI with this hook.
+    - Default hook method on GKI kernels.
+    - Does not support armv7l.
+    - Need `CONFIG_KSU_SYSCALL_HOOK=y` & `CONFIG_KPROBES=y`, `CONFIG_KRETPROBES=y`, `CONFIG_HAVE_SYSCALL_TRACEPOINTS=y`
+2. **Manual hook:**
+    - [See this repository for more information](https://github.com/rksuorg/kernel_patches)
+    - Default hook method on Non-GKI kernels, with condition that `CONFIG_KPROBES` off by default.
+    - Need `CONFIG_KSU_MANUAL_HOOK=y`
+3. **Hookless / MamboHook:**
+    - Unlike manual hooking, this method does not require patching the kernel source; you simply add the KernelSU driver to the kernel source and enable the `CONFIG_KSU` and `CONFIG_KSU_TAMPER_SYSCALL_TABLE` configurations.
+
+## Compatibility State
+
+- **Kernel compatibility:**
+    - Android GKI 2.0 (5.10+): aarch64, armv8l, x86_64
+    - Android GKI 1.0 (5.4): aarch64, armv8l, armv7l
+    - Non-GKI (4.4-4.19): aarch64, armv8l, armv7l
+- **Application compaibility (ksud/manager):**
+    - arm64-v8a, armeabi-v7a, x86_64
+
+## Usage
+
+- [Installation Instruction](https://kernelsu.org/guide/installation.html)
+- [How to build?](https://kernelsu.org/guide/how-to-build.html)
+- [Official Website](https://kernelsu.org/)
+
+## Discussion
+
+- MamboSU Telegram Group: [@KamiSkizofrenia](https://t.me/KamiSkizofrenia)
+
+## Security
+
+For information on reporting security vulnerabilities in KernelSU, see [SECURITY.md](/SECURITY.md).
+
+## License
+
+- Files under the `kernel` directory are [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
+- All other parts except the `kernel` directory are [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html).
+
+## Credits
+
+- [kernel-assisted-superuser](https://git.zx2c4.com/kernel-assisted-superuser/about/): the KernelSU idea.
+- [Rissu](https://github.com/rsuntk): Base KernelSU Source Driver
+- [Magisk](https://github.com/topjohnwu/Magisk): the powerful root tool.
+- [genuine](https://github.com/brevent/genuine/): apk v2 signature validation.
+- [Diamorphine](https://github.com/m0nad/Diamorphine): some rootkit skills.
+- [simonpunk](https://gitlab.com/simonpunk): susfs add-on.
+- [rifsxd](https://github.com/rifsxd): UI Design
