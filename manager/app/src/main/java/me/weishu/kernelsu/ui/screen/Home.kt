@@ -260,7 +260,7 @@ private fun StatusCard(
     driverName: String = "",
     fullFeatured: Boolean?,
     onClickInstall: () -> Unit = {},
-    onClickSuperUser: () -> Unit = {},
+    onClickSuperuser: () -> Unit = {},
     onclickModule: () -> Unit = {},
 ) {
     val context = LocalContext.current
