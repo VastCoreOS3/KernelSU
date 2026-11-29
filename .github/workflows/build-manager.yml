@@ -6,14 +6,6 @@ name: Build MamboSU Manager
 on:
   push:
     branches: [ "main", "dev", "ci", "master" ]
-    paths:
-      - '.github/workflows/build-manager.yml'
-      - '.github/scripts/setup-rust-build.sh'
-      - 'manager/**'
-      - 'userspace/ksud/**'
-      - 'repack_apk.py'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
   pull_request:
     branches: [ "main", "dev" ]
     paths:
@@ -21,6 +13,8 @@ on:
       - '.github/scripts/setup-rust-build.sh'
       - 'manager/**'
       - 'userspace/ksud/**'
+      - 'userspace/ksuinit/**'
+      - 'uapi/**'
       - 'repack_apk.py'
       - 'Cargo.toml'
       - 'Cargo.lock'
