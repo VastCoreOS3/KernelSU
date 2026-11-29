@@ -260,7 +260,7 @@ private fun StatusCard(
     driverName: String = "",
     fullFeatured: Boolean?,
     onClickInstall: () -> Unit = {},
-    onClickSuperuser: () -> Unit = {},
+    onClickSuperUser: () -> Unit = {},
     onclickModule: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -507,7 +507,7 @@ private fun InfoCard() {
                 Spacer(Modifier.height(16.dp))
                 InfoCardItem(
                     label = stringResource(R.string.home_android),
-                    content = "${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
+                    content = "${Build.VERSION.RELEASE} | Android 安全更新：${Build.VERSION.SECURITY_PATCH}",
                     icon = Icons.Filled.Android,
                 )
                 Spacer(Modifier.height(16.dp))
@@ -528,16 +528,20 @@ private fun InfoCard() {
 }
 
 /**
- * Prefers the ROM's own OS version (HyperOS/MIUI expose ro.mi.os.version.name),
- * falls back to the build display id, then to the Android release.
+ * Mirrors what the system settings page shows as the OS version: the ROM's own
+ * incremental id (HyperOS/MIUI), e.g. "3.0.307.0.VKHCNXM".
  */
 private fun getOsVersion(): String {
-    val osName = runCatching {
-        val process = Runtime.getRuntime().exec(arrayOf("getprop", "ro.mi.os.version.name"))
+    fun prop(key: String): String = runCatching {
+        val process = Runtime.getRuntime().exec(arrayOf("getprop", key))
         process.inputStream.bufferedReader().use { it.readText() }.trim()
     }.getOrNull().orEmpty()
-    val display = Build.DISPLAY.ifEmpty { Build.VERSION.RELEASE }
-    return if (osName.isEmpty()) display else "$osName $display"
+
+    return listOf(
+        prop("ro.mi.os.version.incremental"),
+        prop("ro.build.version.incremental"),
+        Build.DISPLAY,
+    ).firstOrNull { it.isNotEmpty() } ?: Build.VERSION.RELEASE
 }
 
 fun getManagerVersion(context: Context): Pair<String, Long> {
